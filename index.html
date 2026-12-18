@@ -1755,7 +1755,9 @@ async function pullCloud(){
   return out;
 }
 async function syncNow(manual){
-  if(syncing)return;syncing=true;
+  if(syncing)return;
+  if(!manual&&typeof formHasDraft==='function'&&formHasDraft())return; // 正在填写时不自动重绘，避免打断输入
+  syncing=true;
   try{
     if(_dirty){try{await cloudPushDirty()}catch(e){}}
     const g=await pullCloud();
@@ -2027,7 +2029,7 @@ cloudPushKey=async function(k){
   await _pushKeyList(k);revBump();
 };
 /* —— 近实时同步：写成功后更新一行极小的 rev（时间戳+各类条数），其他人每 10 秒只读这一行，变了才全量拉 —— */
-const BUILD_TAG='018';
+const BUILD_TAG='019';
 const REV={id:null,t:0,tries:0};
 async function revIndex(){
   if(REV.id)return;
@@ -2073,7 +2075,7 @@ async function revCheck(){
     var r=await _lcReqRaw('GET','/classes/Store/'+REV.id);
     var d=JSON.parse((r&&r.data)||'{}');
     if(d&&d.b&&/^d+$/.test(String(d.b))&&parseInt(d.b,10)>parseInt(BUILD_TAG,10)){upgradeBar(d.b);return;}
-    if(d&&d.t&&d.t>REV.t){REV.t=d.t;REV.tries=0;await syncNow(false);}
+    if(d&&d.t&&d.t>REV.t){REV.t=d.t;REV.tries=0;if(!(typeof formHasDraft==='function'&&formHasDraft()))await syncNow(false);}
   }catch(e){}
 }
 /* 任何一次写成功都打点（上传失败时不打点，免得别人白拉一次） */
