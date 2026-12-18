@@ -1720,6 +1720,7 @@ stageCollection=function(k,arr,delIds){
 };
 let syncing=false;
 let baseStatus='正在同步云端数据…';
+let pendingRefresh=false;
 function setStatus(t){const s=document.getElementById('syncStatus');if(s)s.textContent=t;}
 /* —— 名单类（网咨/填报人/地区/来源/账号）删除后的「墓碑」：防止别的设备把删掉的名字并集回来 —— */
 const LIST_KEYS={wangzis:1,workers:1,areas:1,sources:1,accounts:1};
@@ -1758,11 +1759,13 @@ async function syncNow(manual){
   if(syncing)return;
   if(!manual&&typeof formHasDraft==='function'&&formHasDraft())return; // 正在填写时不自动重绘，避免打断输入
   syncing=true;
+  if(manual){baseStatus='⏳ 正在同步云端最新数据…';painter();}
   try{
     if(_dirty){try{await cloudPushDirty()}catch(e){}}
     const g=await pullCloud();
     whoNames=(g.workers||[]).filter(function(x){return typeof x==='string'});
     const t=new Date().toLocaleTimeString('zh-CN',{hour12:false});
+    pendingRefresh=false;
     baseStatus='☁ 云端已同步 '+t+'：线索 '+((g.leads||[]).length)+' · 复盘 '+((g.logs||[]).length)+' · 业绩 '+((g.perf||[]).length)+'｜保存后自动上传 · 每 10 秒自动同步 · 版本 '+BUILD_TAG;
     render();refreshWorkIfOpen();painter();
     if(manual)toast('已同步云端最新数据');
@@ -1786,7 +1789,7 @@ saveRecordsOverwrite=async function(){
 const VK='yc_viewer';
 let whoNames=[];
 function curWho(){return localStorage.getItem(VK)||'';}
-function painter(){setStatus(baseStatus+(curWho()?'｜当前身份：'+curWho():''));}
+function painter(){setStatus(baseStatus+(pendingRefresh?'｜📥 云端有新数据，保存/清空当前填写后自动更新':'')+(curWho()?'｜当前身份：'+curWho():''));}
 function pickName(){
   if(document.getElementById('whoGate'))return;
   const gate=document.createElement('div');gate.id='whoGate';
@@ -2029,7 +2032,7 @@ cloudPushKey=async function(k){
   await _pushKeyList(k);revBump();
 };
 /* —— 近实时同步：写成功后更新一行极小的 rev（时间戳+各类条数），其他人每 10 秒只读这一行，变了才全量拉 —— */
-const BUILD_TAG='019';
+const BUILD_TAG='020';
 const REV={id:null,t:0,tries:0};
 async function revIndex(){
   if(REV.id)return;
@@ -2075,7 +2078,11 @@ async function revCheck(){
     var r=await _lcReqRaw('GET','/classes/Store/'+REV.id);
     var d=JSON.parse((r&&r.data)||'{}');
     if(d&&d.b&&/^d+$/.test(String(d.b))&&parseInt(d.b,10)>parseInt(BUILD_TAG,10)){upgradeBar(d.b);return;}
-    if(d&&d.t&&d.t>REV.t){REV.t=d.t;REV.tries=0;if(!(typeof formHasDraft==='function'&&formHasDraft()))await syncNow(false);}
+    if(d&&d.t&&d.t>REV.t){
+      if(typeof formHasDraft==='function'&&formHasDraft()){if(!pendingRefresh){pendingRefresh=true;painter();}return;}
+      REV.t=d.t;REV.tries=0;await syncNow(false);return;
+    }
+    if(pendingRefresh&&!(typeof formHasDraft==='function'&&formHasDraft())){pendingRefresh=false;painter();}
   }catch(e){}
 }
 /* 任何一次写成功都打点（上传失败时不打点，免得别人白拉一次） */
