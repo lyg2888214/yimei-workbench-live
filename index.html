@@ -1527,7 +1527,7 @@ function renderWork(){
   document.getElementById('v-work').innerHTML=h;
   document.getElementById('workTabBtn').onclick=e=>{if(e.target.dataset.wt){state.workTab=e.target.dataset.wt;renderWork();}};
   document.getElementById('workSyncBtn').onclick=()=>{if(cloudOn()){cloudLoad(true);}else{toast('云端未配置');}};
-  if(tab==='day')renderWorkDay();else renderWorkMonth();
+  if(tab==='day'){if(state.mode==='range')renderWorkRange();else renderWorkDay();}else renderWorkMonth();
 }
 function renderWorkDay(){
   const d=state.workDate;
@@ -2025,7 +2025,7 @@ cloudPushKey=async function(k){
   await _pushKeyList(k);revBump();
 };
 /* —— 近实时同步：写成功后更新一行极小的 rev（时间戳+各类条数），其他人每 10 秒只读这一行，变了才全量拉 —— */
-const BUILD_TAG='016';
+const BUILD_TAG='017';
 const REV={id:null,t:0,tries:0};
 async function revIndex(){
   if(REV.id)return;
@@ -2095,6 +2095,37 @@ cloudPushKey=async function(k){await _pushKey(k);revBump();};
     return r;
   };
 })();
+/* —— 复盘页「区间」查看：按填报日期汇总区间内全部填报（不改动单日填报逻辑） —— */
+function renderWorkRange(){
+  var s=state.start,e=state.end;
+  var rlogs=logs.filter(function(l){return l.date>=s&&l.date<=e;}).sort(function(a,b){return ((a.date||'')+(a.time||'')).localeCompare((b.date||'')+(b.time||''));});
+  var byDate={},dates=[];
+  rlogs.forEach(function(l){if(!byDate[l.date]){byDate[l.date]=[];dates.push(l.date);}byDate[l.date].push(l);});
+  dates.sort();
+  var h='<div class="card" style="padding:12px"><div class="hint" style="margin:0">区间查看：<b>'+escapeHtml(s)+'</b> 至 <b>'+escapeHtml(e)+'</b>（按填报日期汇总区间内全部填报）。要新增填报或按天填写，请在最上方切回「单日」。</div></div>';
+  h+='<div class="card"><div class="sec-title" style="margin:0 0 6px"><span class="dot natural"></span>区间填报（'+rlogs.length+'条）<span class="tag">'+escapeHtml(s)+' ~ '+escapeHtml(e)+'</span></div>';
+  if(!rlogs.length){h+='<div class="empty">该区间还没有人填报</div>';}
+  dates.forEach(function(d){
+    h+='<div style="font-weight:700;margin:12px 0 6px;font-size:13px">'+escapeHtml(d)+'（'+byDate[d].length+'条）</div>';
+    byDate[d].forEach(function(l){
+      var cats=catWork(l.text);
+      h+='<div class="leaditem"><div class="top"><span class="nm">'+escapeHtml(l.name)+'</span><span class="badge valid">'+escapeHtml(l.time||'')+'</span>'+cats.map(function(c){return '<span class="badge sm">'+escapeHtml(c)+'</span>';}).join('')+'</div><div class="meta">'+escapeHtml(l.text)+'</div><div class="ops"><button class="danger" data-wdel="'+escapeAttr(l.id)+'">删除</button></div></div>';
+    });
+  });
+  h+='</div>';
+  if(rlogs.length){h+='<button class="btn ghost" id="wkRangeCopyAll">📋 一键复制区间填报（发群用）</button>';}
+  document.getElementById('workBody').innerHTML=h;
+  document.querySelectorAll('#workBody [data-wdel]').forEach(function(b){b.onclick=function(){if(confirm('删除这条填报？')){var did=b.dataset.wdel;logs=logs.filter(function(x){return String(x.id)!==did;});saveLogsDelete(did);renderWork();}};});
+  var cp=document.getElementById('wkRangeCopyAll');
+  if(cp)cp.onclick=function(){
+    var t='【企划部工作日报】'+s+' 至 '+e+'\n—————————\n';
+    dates.forEach(function(d){
+      t+='■ '+d+'\n';
+      byDate[d].forEach(function(l,i){t+=(i+1)+'. '+l.name+'（'+(l.time||'')+'）\n'+l.text+'\n';});
+    });
+    copyText(t,'已复制，可直接粘贴到群聊');
+  };
+}
 document.querySelector('.wrap').inert=false;document.getElementById('nav').inert=false;document.querySelectorAll('.topbar .ctrl').forEach(e=>e.inert=false);
 render();
 setInterval(augmentUserSelects,600);
