@@ -881,7 +881,7 @@ function saveEntry(){
 function renderLeads(){
   const yuan=state.leadYuan,m=state.leadMonth,tab=state.leadTab;
   const inRange=state.mode==='range';
-  const list=leadsData.filter(r=>(inRange?(r.passTime&&r.passTime>=state.start&&String(r.passTime).slice(0,10)<=state.end):String(r.passTime||'').slice(0,10)===state.date)&&(yuan==='all'||r.yuan===yuan)).sort((a,b)=>(a.passTime||'').localeCompare(b.passTime||''));
+  const list=leadsData.filter(r=>(inRange?(r.passTime&&r.passTime>=state.start&&String(r.passTime).slice(0,10)<=state.end):monthOf(r.passTime)===m)&&(yuan==='all'||r.yuan===yuan)).sort((a,b)=>(a.passTime||'').localeCompare(b.passTime||''));
   const news=list.filter(r=>r.type==='新客');
   const validN=news.filter(r=>r.valid);
   const arrived=validN.filter(r=>r.arrived);
@@ -895,7 +895,7 @@ function renderLeads(){
   // 院区筛选 + 月份
   h+='<div class="card" style="padding:12px">';
   h+='<label style="margin-top:0">院区</label><div class="seg light" id="leadYuanSeg" style="margin-bottom:10px"><button data-ly="all" class="'+(yuan==='all'?'on':'')+'">全部</button><button data-ly="海州" class="'+(yuan==='海州'?'on':'')+'">海州</button><button data-ly="东海" class="'+(yuan==='东海'?'on':'')+'">东海</button></div>';
-  h+=inRange?'<label>统计区间</label><div class="hint" style="margin:0 0 4px">'+state.start+' 至 '+state.end+'，按通过时间汇总</div>':'<label>统计日期</label><div class="hint">'+state.date+'</div>'; 
+  h+=inRange?'<label>统计区间</label><div class="hint" style="margin:0 0 4px">'+state.start+' 至 '+state.end+'，按通过时间汇总</div>':'<label>统计月份</label><input type="month" id="leadMonth" value="'+m+'">'; 
   h+='<button class="btn ghost" id="cloudSyncBtn" style="margin-top:10px;padding:10px">'+(cloudOn()?'☁ 同步最新数据':'☁ 未接云端（点我看说明）')+'</button>';
   h+='</div>';
 
@@ -1106,9 +1106,9 @@ function renderPerformance(){
   if(!state.perfMonth)state.perfMonth=monthOf(todayStr());
   const m=state.perfMonth;
   const inRange=state.mode==='range';
-  const inP=p=>inRange?(p.date&&p.date>=state.start&&p.date<=state.end):p.date===state.date;
+  const inP=p=>inRange?(p.date&&p.date>=state.start&&p.date<=state.end):monthOf(p.date)===m;
   const thisMonth=perfData.filter(inP).sort((a,b)=>(a.date||'').localeCompare(b.date||''));
-  const thisMonthReg=regionData.filter(r=>inRange?(r.date&&r.date>=state.start&&r.date<=state.end):r.date===state.date).sort((a,b)=>(a.date||'').localeCompare(b.date||''));
+  const thisMonthReg=regionData.filter(r=>inRange?(r.date&&r.date>=state.start&&r.date<=state.end):monthOf(r.date)===m).sort((a,b)=>(a.date||'').localeCompare(b.date||''));
 
   // 两院业绩合计
   const yuanSum={'海州':0,'东海':0};
@@ -1150,8 +1150,8 @@ function renderPerformance(){
   let h='<div class="sec-title"><span class="dot paid"></span>业绩 / 客资地区<span class="tag">独立填报 · 互不影响</span></div>';
 
   // 月份选择
-  h+='<div class="card"><div class="sec-title" style="margin:0 0 8px"><span class="dot leads"></span>'+(inRange?('统计区间 ← '+state.start+' 至 '+state.end+'，按业绩日期汇总'):('统计日期 ← '+state.date))+'</div>';
-  h+=(inRange?'<div class="hint" style="margin:0">区间统计中，可在顶部调整起止日期。</div></div>':'<div class="hint">使用顶部日期切换查询。</div></div>');
+  h+='<div class="card"><div class="sec-title" style="margin:0 0 8px"><span class="dot leads"></span>'+(inRange?('统计区间 ← '+state.start+' 至 '+state.end+'，按业绩日期汇总'):('统计月份 ← '+m))+'</div>';
+  h+=(inRange?'<div class="hint" style="margin:0">区间统计中，可在顶部调整起止日期。</div></div>':'<label>切换月份</label><input type="month" id="perfMonth" value="'+m+'"></div>');
 
   // 业绩填报表单
   h+='<div class="card"><div class="sec-title" style="margin:0 0 8px"><span class="dot paid"></span>① 填写业绩（成交金额）</div>';
@@ -2082,7 +2082,7 @@ cloudPushKey=async function(k){
   }catch(e){throw e;}
   await _pushKeyList(k);
 };
-const BUILD_TAG='026';
+const BUILD_TAG='027';
 /* 切到「区间」：起止同一天时自动拉到当月 1 号，直接看到区间汇总 */
 (function(){
   var seg=document.getElementById('modeSeg');if(!seg||!seg.onclick)return;
