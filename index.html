@@ -198,33 +198,33 @@
 </div>
 
 
-<script>
+<script type="text/plain" id="ycSource">
 /* ================= 数据层 ================= */
 const LS='dev_yimei_records_v2', LSL='dev_yimei_leads_v2', LSA='dev_yimei_accounts', LSW='dev_yimei_wangzi', LSLG='dev_yimei_logs', LSW2='dev_yimei_workers', LSP='dev_yimei_perf', LSA2='dev_yimei_areas', LSR='dev_yimei_regions', LSS='dev_yimei_sources';
-let records=[];try{records=JSON.parse(localStorage.getItem(LS)||'[]')}catch(e){records=[]}
-let leadsData=[];try{leadsData=JSON.parse(localStorage.getItem(LSL)||'[]')}catch(e){leadsData=[]}
-let accounts=[];try{accounts=JSON.parse(localStorage.getItem(LSA)||'[]')}catch(e){accounts=[]}
-let wangzis=[];try{wangzis=JSON.parse(localStorage.getItem(LSW)||'[]')}catch(e){wangzis=[]}
-let logs=[];try{logs=JSON.parse(localStorage.getItem(LSLG)||'[]')}catch(e){logs=[]}
-let workers=[];try{workers=JSON.parse(localStorage.getItem(LSW2)||'[]')}catch(e){workers=[]}
-let perfData=[];try{perfData=JSON.parse(localStorage.getItem(LSP)||'[]')}catch(e){perfData=[]}
-let areaList=[];try{areaList=JSON.parse(localStorage.getItem(LSA2)||'[]')}catch(e){areaList=[]}
-let regionData=[];try{regionData=JSON.parse(localStorage.getItem(LSR)||'[]')}catch(e){regionData=[]}
-let sourceList=[];try{sourceList=JSON.parse(localStorage.getItem(LSS)||'[]')}catch(e){sourceList=[]}
-function save(){stageCollection('records',records);localStorage.setItem(LS,JSON.stringify(records));}
-function saveLeads(){stageCollection('leads',leadsData);localStorage.setItem(LSL,JSON.stringify(leadsData));}
-function saveAcc(){stageCollection('accounts',accounts);localStorage.setItem(LSA,JSON.stringify(accounts));}
-function saveWang(){stageCollection('wangzis',wangzis);localStorage.setItem(LSW,JSON.stringify(wangzis));}
-function saveLogs(){stageCollection('logs',logs);localStorage.setItem(LSLG,JSON.stringify(logs));}
+let records=[];
+let leadsData=[];
+let accounts=[];
+let wangzis=[];
+let logs=[];
+let workers=[];
+let perfData=[];
+let areaList=[];
+let regionData=[];
+let sourceList=[];
+function save(){stageCollection('records',records);void 0;}
+function saveLeads(){stageCollection('leads',leadsData);void 0;}
+function saveAcc(){stageCollection('accounts',accounts);void 0;}
+function saveWang(){stageCollection('wangzis',wangzis);void 0;}
+function saveLogs(){stageCollection('logs',logs);void 0;}
 // 复盘保留原调用入口，使用新版逐条待同步队列。
 async function saveLogsMerge(){saveLogs();}
 // 复盘删除通过新版队列生成单条删除操作。
-function saveLogsDelete(delId){stageCollection('logs',logs,delId?[delId]:[]);localStorage.setItem(LSLG,JSON.stringify(logs));}
-function saveWorkers(){stageCollection('workers',workers);localStorage.setItem(LSW2,JSON.stringify(workers));}
-function savePerf(){stageCollection('perf',perfData);localStorage.setItem(LSP,JSON.stringify(perfData));}
-function saveAreas(){stageCollection('areas',areaList);localStorage.setItem(LSA2,JSON.stringify(areaList));}
-function saveRegions(){stageCollection('regions',regionData);localStorage.setItem(LSR,JSON.stringify(regionData));}
-function saveSources(){stageCollection('sources',sourceList);localStorage.setItem(LSS,JSON.stringify(sourceList));}
+function saveLogsDelete(delId){stageCollection('logs',logs,delId?[delId]:[]);void 0;}
+function saveWorkers(){stageCollection('workers',workers);void 0;}
+function savePerf(){stageCollection('perf',perfData);void 0;}
+function saveAreas(){stageCollection('areas',areaList);void 0;}
+function saveRegions(){stageCollection('regions',regionData);void 0;}
+function saveSources(){stageCollection('sources',sourceList);void 0;}
 
 /* ================= 云端数据库（Bmob 分行同步：每类数据一行，避免单请求体积上限） ================= */
 const LC={appId:'cloudbase',appKey:'cloudbase',server:'',_ids:null,_shardIds:null};  // CloudBase 云端接口
@@ -247,7 +247,7 @@ async function lcReq(method,path,body){
       const res=await fetch(url,opt);
       if(timer)clearTimeout(timer);
       const j=await res.json().catch(()=>null);
-      if(path.startsWith('/checked/')&&!res.ok)throw Object.assign(Error(res.status===404?'云端尚未升级，请保留本机数据':('写入失败 '+res.status)),{status:res.status});if(res.status===410)throw Object.assign(new Error('云服务暂不可用 (410)'),{status:410});if(!res.ok||j==null||(j&&j.code&&j.error))throw new Error((j&&j.error)||('HTTP '+res.status));
+      if([401,403].includes(res.status))throw Object.assign(Error('请使用正式工作台入口'),{status:res.status});if((path.startsWith('/checked/')||path==='/append')&&!res.ok)throw Object.assign(Error(res.status===404?'云端尚未升级，请保留本机数据':('写入失败 '+res.status)),{status:res.status});if(res.status===410)throw Object.assign(new Error('云服务暂不可用 (410)'),{status:410});if(!res.ok||j==null||(j&&j.code&&j.error))throw new Error((j&&j.error)||('HTTP '+res.status));
       return j;
     }catch(e){
       if(timer)clearTimeout(timer);
@@ -269,7 +269,7 @@ function mergeArrStr(a,b){
   const isObj=(A.length&&typeof A[0]==='object')||(B.length&&typeof B[0]==='object');
   if(isObj){
     const ids=new Set(A.map(x=>x&&x.id));
-    B.forEach(x=>{if(x&&x.id!=null&&!ids.has(x.id)){A.push(x);changed=true;}});
+    B.forEach(x=>{if(x&&x.id!=null&&!ids.has(String(x.id))){A.push(x);changed=true;}});
   }else{
     const s=new Set(A);
     B.forEach(x=>{if(!s.has(x)){A.push(x);changed=true;}});
@@ -283,21 +283,11 @@ function utf8Len(s){let n=0,i=0;for(;i<s.length;i++){const c=s.charCodeAt(i);n+=
 function isShardKey(k){return !!SHARD_FIELD[k];}
 function shardMonthOf(k,x){const m=(x&&x[SHARD_FIELD[k]]?String(x[SHARD_FIELD[k]]):'').slice(0,7);return /^\d{4}-\d{2}$/.test(m)?m:'misc';}
 async function cloudPullAll(){
-  // Bmob 单次【响应】限 204800 字节：数据总量已超过，必须小批量分页拉取（每批 5 行 ≈ 120KB 内，安全）
-  const rows=[];let skip=0;
-  for(;;){
-    const q=await lcReq('GET','/classes/Store?view=workbench&limit=25&skip='+skip+'&order=key');
-    if(!Array.isArray(q?.results))throw Error('云端返回异常');const batch=q.results;for(const row of batch)if(row.key==='rev')REV.id=row.objectId;
-    for(let i=0;i<batch.length;i++)rows.push(batch[i]);
-    if(batch.length<25)break;if(skip>2000)throw Error('数据未读取完整');
-    skip+=25;
-  }
+  const rows=await fetchSnapshot();
   const out={_ids:{},_extraKeys:[],_shardIds:{}};
   CLOUD_KEYS.forEach(k=>{out[k]='[]';});
-  for(const row of rows)if(row.key?.startsWith('bak_'))LC_BAK[row.key]=row.objectId;LC_BAK.ready=true;const mainRow=rows.find(r=>r.key==='main');
-  const tombRow=rows.find(r=>r.key==='tombstones'); // 墓碑行：已被管理员彻底删除的 id，合并时一律剔除，防止旧设备本机残留把它们带回来
-  try{out._tomb=tombRow?(JSON.parse(tombRow.data||'{}')||{}):{};}catch(e){out._tomb={};}
-  out._tombId=tombRow?tombRow.objectId:null;
+  const mainRow=rows.find(r=>r.key==='main');
+  const tomb=deletionIndex(rows);out._tomb=tomb.data;out._tombId=tomb.id;
   rows.forEach(r=>{
     if(CLOUD_KEYS.includes(r.key)||/^(leads|records|logs|perf|regions)_/.test(r.key)){if(!Array.isArray(JSON.parse(r.data)))throw Error('数据格式异常，请保留缓存');}if(CLOUD_KEYS.indexOf(r.key)>=0){out[r.key]=r.data||'[]';out._ids[r.key]=r.objectId;}
     else{
@@ -380,7 +370,7 @@ async function cloudPushKey(k){
   const merged=mergeByIdUts(cArr,DATA_GET[k]()); // 名单/对象一律并集合并，防旧设备覆盖
   if(!merged.length)return; // 空不推，防止误清云端
   DATA_SET[k]&&DATA_SET[k](merged);
-  DATA_LS[k]&&localStorage.setItem(DATA_LS[k],JSON.stringify(merged));
+  DATA_LS[k]&&void 0;
   const data=JSON.stringify(merged);
   if(LC._ids[k]){await lcReq('PUT','/classes/Store/'+LC._ids[k],{data:data});}
   else{const c=await lcReq('POST','/classes/Store',{key:k,data:data});LC._ids[k]=c.objectId;}
@@ -390,7 +380,7 @@ const MERGE_KEYS={leads:1,records:1,perf:1,regions:1,logs:1};
 const DATA_SET={leads:v=>{leadsData=v;},records:v=>{records=v;},logs:v=>{logs=v;},perf:v=>{perfData=v;},regions:v=>{regionData=v;},wangzis:v=>{wangzis=v;},accounts:v=>{accounts=v;},workers:v=>{workers=v;},areas:v=>{areaList=v;},sources:v=>{sourceList=v;}};
 const DATA_LS={leads:LSL,records:LS,logs:LSLG,perf:LSP,regions:LSR,wangzis:LSW,accounts:LSA,workers:LSW2,areas:LSA2,sources:LSS};
 // 名单管理面板专用：盲写覆盖云端（增/删/改名的显式操作，以当前设备名单为准）
-async function saveListOverwrite(k){stageCollection(k,DATA_GET[k]());localStorage.setItem(DATA_LS[k],JSON.stringify(DATA_GET[k]()));}
+async function saveListOverwrite(k){stageCollection(k,DATA_GET[k]());}
 
 function mergeByIdUts(cArr,lArr){
   const map={};
@@ -408,8 +398,8 @@ function mergeByIdUts(cArr,lArr){
 function applyTomb(k,arr){
   const t=LC._tomb&&LC._tomb[k];
   if(!t||!t.length)return arr;
-  const ds=new Set(t);
-  return arr.filter(x=>!(x&&typeof x==='object'&&ds.has(x.id)));
+  const ds=new Set(t.map(String));
+  return arr.filter(x=>!(x&&typeof x==='object'&&ds.has(String(x.id))));
 }
 // 把删除的 id 写进云端墓碑行：之后任何设备的合并推送/拉取都会剔除这些 id，删除不会被旧设备"复活"
 async function addTombstones(k,ids){
@@ -423,9 +413,8 @@ async function addTombstones(k,ids){
     if(LC._tombId){await lcReq('PUT','/classes/Store/'+LC._tombId,{data:data});}
     else{const c=await lcReq('POST','/classes/Store',{key:'tombstones',data:data});LC._tombId=c.objectId;}
     LC._tomb=t;
-  }catch(e){/* 墓碑写入失败不阻塞主流程：本次删除已生效，最坏情况是旧设备短暂带回，下次删除会再清 */}
+  }catch(e){throw e;}
 }
-// 单条兜底：一条记录独占一片也不能超 Bmob 40960 字节上限，text 超长自动截断（本地与云端同步截断，否则永远传不上）
 function clampOversize(x){
   if(x&&typeof x==='object'&&typeof x.text==='string'&&utf8Len(JSON.stringify(x))>SHARD_MAX-1000){
     return Object.assign({},x,{text:x.text.slice(0,6000)+'\n…（原文过长，已自动截断，完整内容请另行存档）'});
@@ -436,16 +425,50 @@ async function cloudMergePushKey(k,delIds){
   if(!LC._ids){const st=await cloudPullAll();LC._ids=st._ids;LC._shardIds=st._shardIds||{};LC._tomb=st._tomb||{};LC._tombId=st._tombId||null;}
   const rd=await readCloudArr(k);
   let cArr=rd.arr;
-  if(delIds&&delIds.length){const ds=new Set(delIds);cArr=cArr.filter(x=>!(x&&ds.has(x.id)));}
+  if(delIds&&delIds.length){const ds=new Set(delIds.map(String));cArr=cArr.filter(x=>!(x&&ds.has(String(x.id))));}
   const merged=applyTomb(k,mergeByIdUts(cArr,DATA_GET[k]())).map(clampOversize);
   DATA_SET[k](merged);
-  localStorage.setItem(DATA_LS[k],JSON.stringify(merged));
+  void 0;
   await writeShards(k,merged,rd.baseHad,rd.raw);
   if(delIds&&delIds.length)await addTombstones(k,delIds); // 删除落墓碑，防其他设备本机残留把已删数据并回来
 }
 let _saveT=null,_dirty=false,_dirtyKeys={},_pushPromise=null,_pushAgain=false,_retryT=null,_localRevision=0,_loadSequence=0;
 try{_dirtyKeys=JSON.parse(localStorage.getItem('dev_yimei_dirty')||'{}');_dirty=Object.keys(_dirtyKeys).length>0;}catch(e){_dirtyKeys={};_dirty=false;}
-function _saveDirtyFlag(){try{localStorage.setItem('dev_yimei_dirty',JSON.stringify(_dirtyKeys));}catch(e){}}
+// 单个 localStorage 写入同时保存待传标记和记录，不依赖可被刷新覆盖的列表。
+for(const [kind,token] of Object.entries(_dirtyKeys)){
+  if(!DATA_SET[kind])continue;
+  const entries=token.pending??JSON.parse(localStorage.getItem(DATA_LS[kind])||'[]');
+  DATA_SET[kind](entries);
+}
+function _saveDirtyFlag(){
+  const payload={};
+  for(const [kind,token] of Object.entries(_dirtyKeys)){
+    const rows=DATA_GET[kind]();
+    const pending=token.append?rows.filter(x=>token.append.includes(x.id)):rows;
+    payload[kind]={...token,pending};
+  }
+  try{
+    localStorage.setItem('dev_yimei_dirty',JSON.stringify(payload));
+  }catch(e){
+    localStorage.removeItem('yc_snapshot_v25');
+    _syncBar(false,'本机空间不足，请保留本页并另存内容');
+    throw e;
+  }
+}
+function queueNew(kind){
+  const rows=DATA_GET[kind](),entry=rows[rows.length-1],old=_dirtyKeys[kind];
+  const token=(!old||old.append)?{append:[...(old?.append||[]),entry.id],del:[]}:{del:old.del||[]};
+  _dirtyKeys[kind]=token;
+  try{_saveDirtyFlag()}catch{
+    if(old)_dirtyKeys[kind]=old;else delete _dirtyKeys[kind];
+    rows.pop();toast('本机空间不足，未提交，请先保留原文');return false;
+  }
+  _dirty=true;_localRevision++;_syncBar('wait');
+  clearTimeout(_saveT);
+  _saveT=setTimeout(()=>{_saveT=null;cloudPushDirty()},100);
+  return true;
+}
+
 /* —— 未上传提示条：没传上去时常驻页面底部，点一下立即重试；传成功后自动消失 —— */
 function _syncBar(ok,msg){
   let el=document.getElementById('yimeiSyncBar');
@@ -485,12 +508,12 @@ function markDirty(k,delIds){
 }
 function cloudSave(){markDirty('records');markDirty('leads');} // 兼容旧调用
 // 删除类保存（带删除清单，防止合并时被云端旧数据拉回来）
-function saveLeadsDelete(delId){stageCollection('leads',leadsData,delId?[delId]:[]);localStorage.setItem(LSL,JSON.stringify(leadsData));}
-function savePerfDelete(delId){stageCollection('perf',perfData,delId?[delId]:[]);localStorage.setItem(LSP,JSON.stringify(perfData));}
-function saveRegionsDelete(delId){stageCollection('regions',regionData,delId?[delId]:[]);localStorage.setItem(LSR,JSON.stringify(regionData));}
-function saveRecordsDelete(delIds){stageCollection('records',records,(delIds||[]).slice());localStorage.setItem(LS,JSON.stringify(records));}
+function saveLeadsDelete(delId){stageCollection('leads',leadsData,delId?[delId]:[]);void 0;}
+function savePerfDelete(delId){stageCollection('perf',perfData,delId?[delId]:[]);void 0;}
+function saveRegionsDelete(delId){stageCollection('regions',regionData,delId?[delId]:[]);void 0;}
+function saveRecordsDelete(delIds){stageCollection('records',records,(delIds||[]).slice());void 0;}
 // 清空类操作专用：整体盲写覆盖云端（清空的删除语义不能走合并，否则被清数据会被并回来）
-async function saveRecordsOverwrite(){stageCollection('records',records);localStorage.setItem(LS,JSON.stringify(records));}
+async function saveRecordsOverwrite(){stageCollection('records',records);void 0;}
 
 async function cloudPushDirty(){
   // 上传进行中又保存：记一笔，这一轮结束立刻再推一次（原来直接返回，新保存会被吞掉）
@@ -503,7 +526,7 @@ async function cloudPushDirty(){
           for(const k of Object.keys(_dirtyKeys)){
             const token=_dirtyKeys[k];
             const del=(token&&token.del)||[];
-            if((k==='logs'||k==='perf')&&token.append?.length&&!del.length)await appendEntries(k,token.append);else if(MERGE_KEYS[k])await cloudMergePushKey(k,del);else await cloudPushKey(k);
+            if(['logs','perf','leads','regions'].includes(k)&&token.append?.length&&!del.length)await appendEntries(k,token.append);else if(MERGE_KEYS[k])await cloudMergePushKey(k,del);else await cloudPushKey(k);
             pushed++;
             // 上传期间再次保存会生成新 token，必须保留并继续上传。
             if(_dirtyKeys[k]===token)delete _dirtyKeys[k];
@@ -513,11 +536,11 @@ async function cloudPushDirty(){
         _dirty=Object.keys(_dirtyKeys).length>0;_saveDirtyFlag(); // 以实际剩余为准，不能无条件置 false
         clearTimeout(_retryT);
         _syncBar(true);
-        if(pushed)revBump();if(pushed)toast('✅ 已同步到服务器 '+new Date().toLocaleTimeString('zh-CN',{hour12:false}));
+        if(pushed)toast('✅ 已同步到服务器 '+new Date().toLocaleTimeString('zh-CN',{hour12:false}));
         return;
       }catch(e){
         _dirty=true;_saveDirtyFlag();
-        if(e.status===409)LC._ids=null;if(e.status===404||attempt===4||!navigator.onLine||e.status===410){
+        if(e.status===409)LC._ids=null;if([400,401,403,404].includes(e.status)||attempt===4||!navigator.onLine||e.status===410){
           // 4 次都失败：不再静默，页面底部常驻红色提示，等待联网、重新打开或手动重试
           _syncBar(false,e.message||'网络异常');
           clearTimeout(_retryT);
@@ -539,20 +562,20 @@ document.addEventListener('input',e=>{if(e.target&&/^(INPUT|TEXTAREA|SELECT)$/.t
 // 页面隐藏/关闭时立即补传，不等防抖
 window.addEventListener('pagehide',()=>{if(_dirty&&_saveT){clearTimeout(_saveT);_saveT=null;cloudPushDirty();}});
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'&&_dirty&&_saveT){clearTimeout(_saveT);_saveT=null;cloudPushDirty();}});
-if(_dirty&&cloudOn())_syncBar(false,'上次没传完'); // 上次关页面时没传上去的数据，本次打开立刻可见
+ // 上次关页面时没传上去的数据，本次打开立刻可见
 async function cloudLoad(manual){await syncRefresh(manual);}
 
 function saveAllLocal(){
-  localStorage.setItem(LS,JSON.stringify(records));
-  localStorage.setItem(LSL,JSON.stringify(leadsData));
-  localStorage.setItem(LSA,JSON.stringify(accounts));
-  localStorage.setItem(LSW,JSON.stringify(wangzis));
-  localStorage.setItem(LSLG,JSON.stringify(logs));
-  localStorage.setItem(LSW2,JSON.stringify(workers));
-  localStorage.setItem(LSP,JSON.stringify(perfData));
-  localStorage.setItem(LSA2,JSON.stringify(areaList));
-  localStorage.setItem(LSR,JSON.stringify(regionData));
-  localStorage.setItem(LSS,JSON.stringify(sourceList));
+  void 0;
+  void 0;
+  void 0;
+  void 0;
+  void 0;
+  void 0;
+  void 0;
+  void 0;
+  void 0;
+  void 0;
 }
 function todayStr(){const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
 function addDays(s,n){const d=new Date(s+'T00:00:00');d.setDate(d.getDate()+n);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
@@ -858,7 +881,7 @@ function saveEntry(){
 function renderLeads(){
   const yuan=state.leadYuan,m=state.leadMonth,tab=state.leadTab;
   const inRange=state.mode==='range';
-  const list=leadsData.filter(r=>(inRange?(r.passTime&&r.passTime>=state.start&&r.passTime<=state.end):monthOf(r.passTime)===m)&&(yuan==='all'||r.yuan===yuan)).sort((a,b)=>(a.passTime||'').localeCompare(b.passTime||''));
+  const list=leadsData.filter(r=>(inRange?(r.passTime&&r.passTime>=state.start&&String(r.passTime).slice(0,10)<=state.end):monthOf(r.passTime)===m)&&(yuan==='all'||r.yuan===yuan)).sort((a,b)=>(a.passTime||'').localeCompare(b.passTime||''));
   const news=list.filter(r=>r.type==='新客');
   const validN=news.filter(r=>r.valid);
   const arrived=validN.filter(r=>r.arrived);
@@ -1074,7 +1097,7 @@ function toggleLeadForm(){
     const arr=document.getElementById('lf_arr').value;
     const ny=(state.leadYuan==='all'?(state.eyuan||'海州'):state.leadYuan);
     leadsData.push({id:crypto.randomUUID(),uts:Date.now(),yuan:ny,type:ltype,channel:document.getElementById('lf_channel').value,name:document.getElementById('lf_name').value||'未命名',phone:document.getElementById('lf_phone').value||'',area:document.getElementById('lf_area').value,wangzi:document.getElementById('lf_wangzi').value,valid:+document.getElementById('lf_valid').value,passTime:document.getElementById('lf_pass').value||now,arrived:arr?1:0,arriveDate:arr||'',note:document.getElementById('lf_note').value});
-    saveLeads();toast('已保存客资');state.leadTab='dash';renderLeads();
+    if(!queueNew('leads'))return;toast('客资待上传，请等待云端确认');state.leadTab='dash';renderLeads();
   };
 }
 
@@ -1274,7 +1297,7 @@ function renderPerformance(){
     const amt=Number(rawAmount);
     const yuan=document.querySelector('#pfYuan button.on')?.dataset.y||'海州';
     perfData.push({id:crypto.randomUUID(),uts:Date.now(),date:document.getElementById('pfDate').value||todayStr(),yuan,amount:amt,wangzi:document.getElementById('pfWangzi').value,note:document.getElementById('pfNote').value.trim()});
-    const previous=_dirtyKeys.perf;const entry=perfData[perfData.length-1];savePerf();if(!previous||previous.append){_dirtyKeys.perf.append=[...(previous?.append||[]),entry.id];_saveDirtyFlag();}toast('业绩已存本机，等待云端确认');renderPerformance();
+    if(!queueNew('perf'))return;toast('业绩待上传，请等待云端确认');renderPerformance();
   };
   document.querySelectorAll('[data-pdel]').forEach(b=>b.onclick=()=>{if(confirm('删除该条业绩记录？')){const did=b.dataset.pdel;perfData=perfData.filter(x=>String(x.id)!==did);savePerfDelete(did);renderPerformance();}});
 
@@ -1307,7 +1330,7 @@ function renderPerformance(){
     const cnt=parseInt(document.getElementById('regCount').value)||0;
     if(cnt<1){toast('请输入人数');return;}
     regionData.push({id:crypto.randomUUID(),uts:Date.now(),date:document.getElementById('regDate').value||todayStr(),area:document.getElementById('regArea').value,wangzi:document.getElementById('regWangzi').value,count:cnt,note:document.getElementById('regNote').value.trim()});
-    saveRegions();toast('已保存客资地区');renderPerformance();
+    if(!queueNew('regions'))return;toast('人数待上传，请等待云端确认');renderPerformance();
   };
   document.querySelectorAll('[data-rdel]').forEach(b=>b.onclick=()=>{if(confirm('删除该条客资地区记录？')){const did=b.dataset.rdel;regionData=regionData.filter(x=>String(x.id)!==did);saveRegionsDelete(did);renderPerformance();}});
 
@@ -1575,7 +1598,7 @@ function renderWorkDay(){
     if(state.workDate!==today&&!state.workDateTouched){dateFix='（日期已自动从 '+state.workDate+' 改为今天）';state.workDate=today;} // 页面开过夜：别把今天的填报记到旧日期下
     const now=new Date();
     logs.push({id:crypto.randomUUID(),uts:now.getTime(),date:state.workDate,name,text,time:String(now.getHours()).padStart(2,'0')+':'+String(now.getMinutes()).padStart(2,'0'),ts:now.getTime()});
-    const previous=_dirtyKeys.logs;const entry=logs[logs.length-1];saveLogs();if(!previous||previous.append){_dirtyKeys.logs.append=[...(previous?.append||[]),entry.id];_saveDirtyFlag();}try{const drafts=readDrafts();delete drafts[draftKey()];localStorage.setItem('dev_work_drafts',JSON.stringify(drafts));}catch(e){toast('填报已暂存，草稿清理失败');}
+    if(!queueNew('logs'))return;try{const drafts=readDrafts();delete drafts[draftKey()];localStorage.setItem('dev_work_drafts',JSON.stringify(drafts));}catch(e){toast('填报已暂存，草稿清理失败');}
     toast((cloudOn()?'已保存到本机，正在上传到服务器…':'已保存填报')+dateFix);renderWork();
   };
   document.querySelectorAll('#workBody [data-wdel]').forEach(b=>b.onclick=()=>{if(confirm('删除这条填报？')){const did=b.dataset.wdel;logs=logs.filter(x=>String(x.id)!==did);saveLogsDelete(did);renderWork();}});
@@ -1704,8 +1727,45 @@ function dayRollover(){
 setInterval(dayRollover,60000);
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')dayRollover();});
 syncDateUI();render();
-if(navigator.locks){navigator.locks.request('yimei-local-sync',{ifAvailable:true},async lock=>{if(!lock){document.getElementById('syncStatus').textContent='本机测试：另一个页面正在使用，请关闭该页面后重试';return;}await startLocalSync();await new Promise(()=>{});});}
-else{document.getElementById('syncStatus').textContent='本机测试：浏览器不支持安全的多页面保护';}
+
+// 仅在本页内存中保留上次响应，关闭页面即释放。待提交队列独立于此缓存。
+let recentRows={};
+async function fetchSnapshot(){
+  const saved=recentRows;
+  const versions={};
+  const hash=async data=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(data))),x=>x.toString(16).padStart(2,'0')).join('');
+  for(const [id,data] of Object.entries(saved))if(typeof data==='string')versions[id]=await hash(data);
+  let result=await _lcReqRaw('POST','/changes',{versions,gzip:typeof DecompressionStream==='function'});
+  if(result.gzip){
+    const buf=Uint8Array.from(atob(result.gzip),x=>x.charCodeAt(0));
+    result=await new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).json();
+  }
+  if(!Array.isArray(result.results)||!result.results.length)throw Error('云端快照不完整');
+  const cache=Object.create(null),seen=new Set();
+  for(const row of result.results){
+    if(!row.objectId||seen.has(row.objectId))throw Error('请重试，云端分页发生变化');
+    seen.add(row.objectId);
+    if(row.key.startsWith('bak_'))continue;
+    if(row.unchanged)row.data=saved[row.objectId];
+    if(typeof row.data!=='string')throw Error('缺少云端数据');
+    cache[row.objectId]=row.data;
+  }
+  recentRows=cache;
+  return result.results;
+}
+function deletionIndex(rows){
+  const selected=rows.filter(x=>x.key==='tombstones').sort((a,b)=>String(b.updatedAt).localeCompare(String(a.updatedAt)));
+  const result={};
+  for(const row of selected){
+    const obj=JSON.parse(row.data);
+    for(const [key,v] of Object.entries(obj)){
+      if(key==='list'){result.list??=v;continue}
+      if(!Array.isArray(v))throw Error('删除标记格式异常');
+      result[key]=Array.from(new Set([...(result[key]||[]),...v.map(String)]));
+    }
+  }
+  return {id:selected[0]?.objectId||null,data:result};
+}
 
 /* ===== 正式使用版：读写旧版云端存储，手动刷新查看他人更新 ===== */
 const STORE='https://ycvin-d1gl7jf3m70be97f3-1463490745.ap-shanghai.app.tcloudbase.com/yimei-store';
@@ -1716,9 +1776,10 @@ startLocalSync=function(){return Promise.resolve();};
 syncReady=true;
 /* 所有保存都落到旧版云端（合并推送，不再写本机覆盖层） */
 stageCollection=function(k,arr,delIds){
-  try{markDirty(k,(delIds&&delIds.length)?delIds:undefined);}catch(e){try{toast('保存未生效：'+e.message);}catch(_){}}
+  markDirty(k,(delIds&&delIds.length)?delIds:undefined);
 };
 let syncing=false;
+let opened=false;
 let baseStatus='正在同步云端数据…';
 let pendingRefresh=false;
 function setStatus(t){const s=document.getElementById('syncStatus');if(s)s.textContent=t;}
@@ -1745,7 +1806,7 @@ async function pullCloud(){
   LC._ids=st._ids||{};LC._shardIds=st._shardIds||{};LC._tomb=st._tomb||{};LC._tombId=st._tombId||null;
   const out={};
   syncKinds.forEach(function(k){
-    if(_dirtyKeys&&_dirtyKeys[k]){out[k]=DATA_GET[k]();return;} // 本机刚保存还没写回云端的类，先别用云端覆盖
+    if(_dirtyKeys?.[k]&&!_dirtyKeys[k].append){out[k]=DATA_GET[k]();return;} // 本机刚保存还没写回云端的类，先别用云端覆盖
     let arr=[];try{arr=JSON.parse(st[k]||'[]')}catch(e){arr=[]}
     if(!Array.isArray(arr))arr=[];
     try{arr=applyTomb(k,arr)}catch(e){}
@@ -1753,8 +1814,12 @@ async function pullCloud(){
       try{var tb=tombList(k);if(tb.length){arr=arr.filter(function(x){return tb.indexOf(listVal(x))<0;});}}catch(e){}
       LAST_SNAP[k]=arr.slice();
     }
+    if(_dirtyKeys[k]?.append){
+      const pending=DATA_GET[k]().filter(x=>_dirtyKeys[k].append.includes(x.id));
+      arr=arr.filter(x=>!pending.some(y=>y.id===x.id)).concat(pending);
+    }
     DATA_SET[k](arr);out[k]=arr;
-    try{localStorage.setItem(DATA_LS[k],JSON.stringify(arr))}catch(e){}
+
   });
   return out;
 }
@@ -1764,24 +1829,26 @@ async function syncNow(manual){
   syncing=true;
   if(manual){baseStatus='⏳ 正在同步云端最新数据…';painter();}
   try{
-    if(_dirty){await cloudPushDirty();if(_dirty)throw Error("仍有内容待上传，请点击底部重试");}
+    if(_dirty)await cloudPushDirty();
     const g=await pullCloud();
+    opened=true;
     whoNames=(g.workers||[]).filter(function(x){return typeof x==='string'});
     const t=new Date().toLocaleTimeString('zh-CN',{hour12:false});
     pendingRefresh=false;
     baseStatus='☁ 上次刷新 '+t+'：线索 '+((g.leads||[]).length)+' · 复盘 '+((g.logs||[]).length)+' · 业绩 '+((g.perf||[]).length)+'｜保存后自动上传 · 查看他人更新请点刷新 · 版本 '+BUILD_TAG;
-    render();refreshWorkIfOpen();painter();
-    if(manual)toast('已同步云端最新数据');
+    render();refreshWorkIfOpen();painter();if(!localStorage.getItem(VK))pickName();
+    if(_dirty){baseStatus='⚠ 还有未上传内容，请点击底部重试';painter()}else if(manual)toast('已同步云端最新数据');
   }catch(e){
-    baseStatus='⚠ 云端同步失败：'+e.message+'（当前显示本机数据，请勿清除缓存）';
+    baseStatus='⚠ 云端同步失败：'+e.message+'（当前数据可能不完整，请勿清除缓存）';
     setStatus(baseStatus);
+    if(!opened)document.getElementById('syncStatus').textContent='尚未读取到完整数据，请点刷新重试。'+e.message;
     if(manual)toast('同步失败：'+e.message);
   }finally{syncing=false;}
 }
 cloudLoad=async function(manual){await syncNow(manual);};
 /* 清空类操作：直接覆盖写云端的这一整类数据 */
 saveRecordsOverwrite=async function(){
-  try{localStorage.setItem(LS,JSON.stringify(records));}catch(e){}
+  try{void 0;}catch(e){}
   try{
     if(!LC._ids){const st=await cloudPullAll();LC._ids=st._ids||{};LC._shardIds=st._shardIds||{};LC._tomb=st._tomb||{};LC._tombId=st._tombId||null;}
     await writeShards('records',records,true);
@@ -1807,7 +1874,7 @@ function switchBtn(){
   if(document.getElementById('whoSwitch'))return;
   const bar=document.createElement('div');bar.id='whoSwitch';bar.style.cssText='position:fixed;top:calc(8px + env(safe-area-inset-top));right:10px;z-index:9998;display:flex;gap:8px';
   const mk=(txt,fn)=>{const b=document.createElement('button');b.type='button';b.textContent=txt;b.style.cssText='padding:6px 12px;border:1px solid rgba(255,255,255,.55);border-radius:999px;background:rgba(255,255,255,.92);cursor:pointer;font-size:12px;color:#1e3329;box-shadow:0 2px 10px rgba(25,40,31,.12)';b.onclick=fn;bar.appendChild(b);};
-  mk('切换身份',pickName);
+  mk('切换身份',()=>{if(formHasDraft()||_dirty){toast('请先保存并完成上传');return}pickName()});
   document.body.appendChild(bar);
 }
 /* —— 复盘填表人：默认当前身份，可手动改 —— */
@@ -1956,96 +2023,25 @@ document.addEventListener('click',function(e){
     });
   }
 },true);
-/* —— 写入旧版云端时的留底：覆盖前把上一版内容存进 bak_<key>，新版若有 bug 可回滚 —— */
-const LC_BAK={ready:false};
-async function bakIndex(){
-  if(LC_BAK.ready)return;
-  try{
-    var skip=0;
-    for(;;){
-      var q=await lcReq('GET','/classes/Store?limit=5&skip='+skip+'&order=key');
-      var b=(q&&q.results)||[];
-      b.forEach(function(r){if((r.key||'').indexOf('bak_')===0)LC_BAK[r.key]=r.objectId;});
-      if(b.length<5)break;skip+=5;
-    }
-  }catch(e){}
-  LC_BAK.ready=true;
-}
-async function bakArchive(key,oldData){
-  try{
-    await bakIndex();
-    var bk='bak_'+key;
-    var data=JSON.stringify({at:new Date().toISOString(),key:key,data:oldData});
-    if(LC_BAK[bk])await lcReq('PUT','/classes/Store/'+LC_BAK[bk],{data:data});
-    else{var c=await lcReq('POST','/classes/Store',{key:bk,data:data});LC_BAK[bk]=c.objectId;}
-  }catch(e){}
-}
-// 只向目标月份末片追加。冲突时外层重建索引并重读，重复提交按 id 去重。
+// 新增只传单条，服务器在同一次条件写入中留存前一版。
 async function appendEntries(kind,ids){
-  if(!LC._ids){
-    const st=await cloudPullAll();
-    LC._ids=st._ids;LC._shardIds=st._shardIds;LC._tomb=st._tomb;LC._tombId=st._tombId;
-  }
-  const groups=new Map();
   for(const id of ids){
     const entry=DATA_GET[kind]().find(x=>x.id===id);
-    if(!entry||LC._tomb?.[kind]?.includes(id))throw Error('待传记录已变化，请核对');
-    const prefix=kind+'_'+shardMonthOf(kind,entry);
-    if(!groups.has(prefix))groups.set(prefix,[]);
-    groups.get(prefix).push(entry);
-  }
-  for(const [prefix,entries] of groups){
-    const index=k=>k===prefix?0:Number(k.split('#')[1]);
-    const keys=Object.keys(LC._shardIds).filter(k=>k===prefix||k.startsWith(prefix+'#')).sort((a,b)=>index(a)-index(b));
-    const known=new Map();
-    let key=prefix,expected,items=[];
-    for(const k of keys){
-      const row=await _lcReqRaw('GET','/classes/Store/'+LC._shardIds[k]);
-      if(row.key!==k)throw Error('数据索引异常');
-      key=k;expected=row.data;items=JSON.parse(expected);
-      if(!Array.isArray(items))throw Error('数据格式异常');
-      for(const item of items)known.set(item.id,item);
-    }
-    let changed=false;
-    async function commit(){
-      if(changed)LC._shardIds[key]=await checkedSave(key,LC._shardIds[key],expected,JSON.stringify(items));
-    }
-    for(const entry of entries){
-      if(known.has(entry.id)){
-        const prior=known.get(entry.id);
-        const fields=kind==='perf'?['amount','date','yuan','wangzi','note']:['text','name','date'];if(fields.some(field=>prior[field]!==entry[field]))throw Error('云端已有不同内容，请核对后重试');
-        continue;
-      }
-      if(items.length&&utf8Len(JSON.stringify([...items,entry]))>SHARD_MAX){
-        await commit();
-        key=prefix+'#'+(index(key)+1);expected=undefined;items=[];changed=false;
-      }
-      items.push(entry);known.set(entry.id,entry);changed=true;
-    }
-    await commit();
+    if(!entry||LC._tomb?.[kind]?.includes(String(id)))throw Error('待传记录已变化，请核对');
+    const result=await _lcReqRaw('POST','/append',{kind,entry});
+    if(result.verified!==true||result.id!==id||!result.objectId||!result.key.startsWith(kind+'_'))throw Error('未收到正确的保存回执');
+    if(LC._shardIds)LC._shardIds[result.key]=result.objectId;
   }
 }
 async function checkedSave(key,id,expected,data){
   if(id&&typeof expected!=='string')throw Error('缺少原始内容，已停止写入');
   if(id&&data===expected)return id;
-  if(id&&expected!=='[]')await bakArchive(key,expected);
+
   const saved=await _lcReqRaw(id?'PUT':'POST','/checked/Store'+(id?'/'+id:''),{key,expected,data});
   if(!saved.verified||!saved.objectId||(id&&saved.objectId!==id))throw Error('服务器未确认写入');
   return saved.objectId;
 }
 const _lcReqRaw=lcReq;
-lcReq=async function(method,path,body){
-  if(method==='PUT'&&body&&typeof body.data==='string'&&path.split('/').length===4&&path.indexOf('/classes/Store/')===0&&path.slice(15,16)!=='s'){
-    try{
-      var oid=path.split('/').pop();
-      var old=await _lcReqRaw('GET','/classes/Store/'+oid);
-      var k=(old&&old.key)?String(old.key):'';
-      if(k&&k.indexOf('bak_')!==0&&old.data&&old.data!=='[]'&&old.data!==body.data)await bakArchive(k,old.data);
-    }catch(e){}
-  }
-  return _lcReqRaw(method,path,body);
-};
-/* —— 名单删除落墓碑；名单并集推送时排除已被删掉的名字 —— */
 const _slo=saveListOverwrite;
 saveListOverwrite=async function(k){
   try{
@@ -2078,7 +2074,7 @@ cloudPushKey=async function(k){
       cloudArr.concat(local).forEach(function(x){var v=listVal(x);if(tb.indexOf(v)>=0)return;if(!(v in byV)){byV[v]=x;order.push(v);}else{byV[v]=x;}});
       var merged=order.map(function(v){return byV[v];});
       DATA_SET[k](merged);LAST_SNAP[k]=merged.slice();
-      try{localStorage.setItem(DATA_LS[k],JSON.stringify(merged));}catch(e){}
+      try{void 0;}catch(e){}
       var data=JSON.stringify(merged);
       LC._ids[k]=await checkedSave(k,LC._ids[k],r0?.data,data);
       return;
@@ -2086,18 +2082,7 @@ cloudPushKey=async function(k){
   }catch(e){throw e;}
   await _pushKeyList(k);
 };
-// 仅在一批修改上传成功后通知仍在使用旧版的页面，复用已有索引。
-const BUILD_TAG='024';
-const REV={id:null};
-async function revBump(){
-  if(!REV.id)return;
-  try{
-    var n={};CLOUD_KEYS.forEach(function(k){try{n[k]=(DATA_GET[k]()||[]).length;}catch(e){}});
-    var t=Date.now();
-    var data=JSON.stringify({t:t,n:n,b:BUILD_TAG});
-    await _lcReqRaw('PUT','/classes/Store/'+REV.id,{data:data});
-  }catch(e){}
-}
+const BUILD_TAG='025';
 /* 切到「区间」：起止同一天时自动拉到当月 1 号，直接看到区间汇总 */
 (function(){
   var seg=document.getElementById('modeSeg');if(!seg||!seg.onclick)return;
@@ -2160,10 +2145,37 @@ setInterval(augmentUserSelects,600);
   window.addEventListener('pageshow',e=>{if(e.persisted){awayAt=null;syncNow(false);}});
 
   switchBtn();
-  syncNow(false).then(function(){if(!localStorage.getItem(VK))pickName();});
+  syncNow(false);
   document.getElementById('refreshCloud').onclick=()=>syncNow(true);
 })();
 
+</script>
+<script>// 取得同源独占锁后才加载数据和注册上传监听，旧标签页关闭之前禁止写入。
+(async()=>{
+ const app=document.querySelector('.app');
+ app.hidden=true;
+ const box=document.createElement('div');
+ box.style.cssText='margin:12vh auto;width:min(90%,420px);padding:24px;border-radius:18px;background:white;color:#182e27';
+ document.body.append(box);
+ const show=(text,button,click)=>{
+   box.replaceChildren();
+   const h=document.createElement('h2');h.textContent='企划工作台';box.append(h);
+   const p=document.createElement('p');p.textContent=text;box.append(p);
+   if(button){const b=document.createElement('button');b.className='btn primary';b.textContent=button;b.onclick=click;box.append(b)}
+ };
+ const launch=()=>{
+   box.remove();app.hidden=false;
+   const s=document.createElement('script');
+   s.textContent=document.getElementById('ycSource').textContent;
+   document.body.append(s);
+ };
+ if(!navigator.locks){show('请使用新版 Chrome、Edge 或 Safari 打开正式网址。');return}
+ navigator.locks.request('yimei-local-sync',{ifAvailable:true},async lock=>{
+   if(!lock){show('这个浏览器已有工作台打开。请先在原页面确认上传状态，关闭原页后再试。','重新检查',()=>location.reload());return}
+   window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()},true);
+   await launch();await new Promise(()=>{});
+ });
+})();
 </script>
 </body>
 </html>
