@@ -168,11 +168,9 @@
     </div>
     <div class="ctrl" id="dayRow">
       <input type="date" id="datePick">
-      <button class="btn ghost" id="clearDayBtn" style="padding:8px 12px;font-size:12px;white-space:nowrap">删除该日投放数据</button>
     </div>
     <div class="ctrl" id="rangeRow" style="display:none">
       <input type="date" id="startPick"><span class="sep">至</span><input type="date" id="endPick">
-      <button class="btn ghost" id="clearRangeBtn" style="padding:8px 12px;font-size:12px;white-space:nowrap">删除区间投放数据</button>
     </div>
   </div>
 
@@ -1683,8 +1681,6 @@ document.getElementById('modeSeg').onclick=e=>{const b=e.target.closest('button'
 document.getElementById('datePick').onchange=e=>{state.date=e.target.value||todayStr();state.dateTouched=true;state.workDate=state.date;state.workDateTouched=true;render();};
 document.getElementById('startPick').onchange=e=>{state.start=e.target.value||state.start;if(state.end<state.start)state.end=state.start;syncDateUI();render();};
 document.getElementById('endPick').onchange=e=>{state.end=e.target.value||state.end;if(state.end<state.start)state.start=state.end;syncDateUI();render();};
-document.getElementById('clearDayBtn').onclick=()=>{if(confirm('确定清空 '+state.date+' 的投放与自然流数据？不可恢复')){records=records.filter(r=>r.date!==state.date);saveRecordsOverwrite();render();toast('已清空 '+state.date+' 数据');}};
-document.getElementById('clearRangeBtn').onclick=()=>{if(confirm('确定清空 '+state.start+' 至 '+state.end+' 的投放与自然流数据？不可恢复')){records=records.filter(r=>r.date<state.start||r.date>state.end);saveRecordsOverwrite();render();toast('已清空区间数据');}};
 function toast(m){if(/已保存|已添加|已改名|已删除/.test(m)&&syncEngine?.status().pending)m='已保存到本机，等待服务器确认';const t=document.getElementById('toast');t.textContent=m;t.classList.add('show');clearTimeout(t._x);t._x=setTimeout(()=>t.classList.remove('show'),2000);}
 let syncEngine=null,syncReady=false,syncConnected=false,syncRefreshTask=null,inputRevision=0;
 document.addEventListener('input',()=>{inputRevision++;});
@@ -2082,7 +2078,7 @@ cloudPushKey=async function(k){
   }catch(e){throw e;}
   await _pushKeyList(k);
 };
-const BUILD_TAG='028';
+const BUILD_TAG='029';
 /* 切到「区间」：起止同一天时自动拉到当月 1 号，直接看到区间汇总 */
 (function(){
   var seg=document.getElementById('modeSeg');if(!seg||!seg.onclick)return;
