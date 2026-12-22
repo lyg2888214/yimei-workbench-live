@@ -1612,7 +1612,7 @@ function renderWorkDay(){
   if(cpAll)cpAll.onclick=()=>{
     const cur=logs.filter(l=>l.date===d).sort((a,b)=>(a.ts||0)-(b.ts||0));
     let t='【企划部工作日报】'+d+'\n—————————\n';
-    cur.forEach((l,i)=>{t+=(i+1)+'. '+l.name+'（'+(l.time||'')+'）\n'+l.text+'\n';});
+    t+=cur.map((l,i)=>(i+1)+'. '+l.name+'（'+(l.time||'')+'）\n'+l.text.trimEnd()).join('\n\n');
     copyText(t,'已复制，可直接粘贴到群聊');
   };
 }
@@ -2082,7 +2082,7 @@ cloudPushKey=async function(k){
   }catch(e){throw e;}
   await _pushKeyList(k);
 };
-const BUILD_TAG='027';
+const BUILD_TAG='028';
 /* 切到「区间」：起止同一天时自动拉到当月 1 号，直接看到区间汇总 */
 (function(){
   var seg=document.getElementById('modeSeg');if(!seg||!seg.onclick)return;
