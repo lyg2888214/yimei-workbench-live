@@ -1069,7 +1069,7 @@ function parseRowCells(cells){
     const aw=splitAreaWangCell(c);
     if(aw){if(!o.area)o.area=aw[0];if(!o.wangzi)o.wangzi=aw[1];return;}
     const digits=c.replace(/\D/g,'');
-    if(/^1[3-9]\d{9}$/.test(digits)&&/^[\d\s-]+$/.test(c)){if(!o.phone)o.phone=c.replace(/[\s-]/g,'');return;}
+    if(/^1[3-9]\d{9}$/.test(digits)&&/^[\d\s-]+$/.test(c)){if(!o.phone)o.phone=c.replace(/[\s-]/g,'');else o.note=(o.note?o.note+' ':'')+c;return;}
     if(/^[a-zA-Z][a-zA-Z0-9_-]{5,19}$/.test(c)){if(!o.phone)o.phone=c;return;} // 微信号(字母开头)
     if(/^\d{1,2}:\d{2}(?::\d{2})?$/.test(c)){
       const t=c.slice(0,5);
@@ -1077,14 +1077,18 @@ function parseRowCells(cells){
       else if(o.arr&&o.arr.indexOf('T')<0)o.arr+='T'+t;
       return;
     }
-    if(/(\d{4}[-/.年])?(\d{1,2})[-/.月](\d{1,2})/.test(c)){const nd=normDate(c);if(nd){if(!o.pass)o.pass=nd;else if(!o.arr)o.arr=nd;return;}}
+    if(/(\d{4}[-/.年])?(\d{1,2})[-/.月](\d{1,2})/.test(c)){
+      const nd=normDate(c);
+      if(nd){if(!o.pass)o.pass=nd;else if(!o.arr)o.arr=nd;return;}
+      o.note=(o.note?o.note+' ':'')+c;return; // 日期写错（如 2-30）：原文进备注，不静默丢
+    }
     if(/老客/.test(c)){o.type='老客';return;}
     if(/新客/.test(c)){o.type='新客';return;}
     if(/院区|门店|机构/.test(c)){o.yuanCol=c;return;}
     const ar=normAreaCell(c);if(ar){o.area=ar;return;}
     const wz=wangzis.find(x=>x===c);if(wz){if(!o.wangzi)o.wangzi=wz;else o.note=(o.note?o.note+' ':'')+c;return;}
     if(/抖音|小红书|快手|视频号|美团|大众|微博|头条|其他|电话|微信|朋友|转介绍|自然/.test(c)){if(!o.channel)o.channel=c;else o.note=(o.note?o.note+' ':'')+c;return;}
-    if(/^\d{5,}$/.test(digits)){if(!o.phone)o.phone=c;return;}
+    if(/^\d{5,}$/.test(digits)){if(!o.phone)o.phone=c;else o.note=(o.note?o.note+' ':'')+c;return;}
     // 网咨不在名单内时不乱认：首个未识别字段当姓名，其余全部进备注
     if(!o.name)o.name=c;
     else o.note=(o.note?o.note+' ':'')+c;
@@ -1163,17 +1167,24 @@ function leadDedupeKey(r){
   if(p)return 'P|'+p+'|'+n+'|'+d+'|'+(r.arriveDate||'');
   return 'N|'+n+'|'+d+'|'+(r.wangzi||'')+'|'+(r.channel||'')+'|'+(r.arriveDate||'');
 }
+function mergeSpacedPhone(line){
+  // 空格分隔粘贴时「138 0000 1111」会被拆散，先把连在一起的号码合并回来
+  return String(line||'').replace(/(?<![\d])(\d{2,4})(?:[ \t]+\d{2,4}){1,3}(?![\d])/g,m=>{
+    const d=m.replace(/\D/g,'');
+    return /^1[3-9]\d{9}$/.test(d)?d:m;
+  });
+}
 function doImport(){
   const txt=document.getElementById('impText').value;if(!txt.trim()){toast('请先粘贴内容');return;}
   const lines=txt.split(/\r?\n/).map(l=>l.trim()).filter(l=>l);
   const ny=(state.leadYuan==='all'?(state.eyuan||'海州'):state.leadYuan);
-  let added=0,dup=0,noInfo=0,header=null,headerUsed=false,arrivedCount=0,lastMonth='',yuanMixed=false;
-  const seen=new Set((leadsData||[]).map(leadDedupeKey));
+  let added=0,dup=0,noInfo=0,header=null,arrivedCount=0,yuanMixed=false;
+  const months=new Set();
+  // 只用有效线索去重：被标「无效」的记录不该挡住重新导入
+  const seen=new Set((leadsData||[]).filter(r=>!(r.valid===0||r.valid===false)).map(leadDedupeKey));
   lines.forEach(line=>{
-    if(!headerUsed){
-      const hm=parseHeaderMap(line);
-      if(hm){header=hm;headerUsed=true;return;} // 真正的表头行：至少命中2个表头词，且不含手机号/日期
-    }
+    const hm=parseHeaderMap(line);
+    if(hm){if(!header)header=hm;return;} // 表头行（重复贴的表头也跳过）：至少命中2个表头词，且不含手机号/日期
     const tabCells=line.indexOf('\t')>=0?line.split('\t').map(c=>c.trim()):null;
     const nonEmpty=tabCells?tabCells.filter(Boolean):null;
     // 整行只有一个有效单元格：标题/说明行，不可能是客资，直接跳过
@@ -1191,7 +1202,7 @@ function doImport(){
         if(parts.length>=2)o=parseMappedCells(parts,header.map);
       }
       if(!o){
-        const cells=line.split(/[\s,，]+/).map(c=>c.trim()).filter(Boolean);
+        const cells=mergeSpacedPhone(line).split(/[\s,，]+/).map(c=>c.trim()).filter(Boolean);
         if(cells.length<2)return; // 标题/说明行
         o=parseRowCells(cells);
       }
@@ -1213,23 +1224,23 @@ function doImport(){
     seen.add(dk);
     leadsData.push(rec);added++;
     if(rec.arrived)arrivedCount++;
-    const pm=monthOf(rec.passTime);if(pm&&pm>lastMonth)lastMonth=pm;
+    const pm=monthOf(rec.passTime);if(pm)months.add(pm);
     if(state.leadYuan!=='all'&&rec.yuan!==state.leadYuan)yuanMixed=true;
   });
   if(!added&&!dup&&!noInfo){toast('没有可导入的数据：请确认粘贴的是数据行（表头行会自动跳过）');return;}
   if(added)saveLeads();
   let msg='成功导入 '+added+' 条';
   if(arrivedCount)msg+='（其中 '+arrivedCount+' 条已到院）';
+  const ms=Array.from(months).sort();
+  if(ms.length>1)msg+='，跨 '+ms.length+' 个月份，列表已切到 '+ms[ms.length-1]+'，其他月份请切「统计月份」查看';
   if(dup)msg+='，重复跳过 '+dup+' 条';
   if(noInfo)msg+='，缺少客资信息跳过 '+noInfo+' 条';
-  // 让刚导入的记录一定看得见：切到「全部」、对齐月份、放宽院区与网咨筛选
+  // 让刚导入的记录一定看得见：切到「全部」、对齐月份、放宽院区与网咨筛选；一条没导入时留在导入页，方便改了重贴
   if(added){
     state.leadTab='all';
-    if(lastMonth)state.leadMonth=lastMonth;
+    if(ms.length)state.leadMonth=ms[ms.length-1];
     if(yuanMixed)state.leadYuan='all';
     state.leadWangzi='all';
-  }else{
-    state.leadTab='dash';
   }
   toast(msg);renderLeads();
 }
