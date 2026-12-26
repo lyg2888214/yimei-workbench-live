@@ -967,7 +967,7 @@ function renderLeadBody(list,notarr){
   if(tab==='import'){
     h+='<div class="card"><label>从 WPS / 公司系统整段粘贴（每行一条客资）</label>'
       +'<textarea id="impText" placeholder="姓名 联系方式 类型 来源 归属地 网咨 通过时间 到院日期&#10;王女士 13800001111 新客 抖音后台咨询 海州 小李 2026-08-01 09:20 2026-08-01"></textarea>'
-      +'<div class="hint">支持直接从 Excel/WPS 复制粘贴（自动按 Tab 分列）。列顺序：姓名/联系方式/类型/来源/归属地/网咨/通过时间/到院日期(可空)/备注(可空)，带表头也能自动识别（含电话/联系方式列）。</div>'
+      +'<div class="hint">支持直接从 Excel/WPS 复制粘贴（自动按 Tab 分列）。列顺序：姓名/联系方式/类型/来源/归属地/网咨/通过时间/到院日期(可空)/备注(可空)，带表头也能自动识别（含电话/联系方式列）。标题行、重复行会自动跳过，日期只写「月-日」按当年算。</div>'
       +'<button class="btn primary" id="impBtn">解析并导入</button></div>';
     h+='<div class="card"><label>或单条录入</label><button class="btn ghost" id="singleBtn" style="margin-top:4px">＋ 录入单条客资</button></div>';
     h+='<div id="leadFormBox"></div>';
@@ -1017,7 +1017,13 @@ function pad2n(n){return String(n).padStart(2,'0');}
 function normDate(s){
   if(!s)return '';
   const str=String(s).trim().replace(/[./年月]/g,'-').replace(/日/g,'').replace(/\s+/g,' ');
-  const m=str.match(/(\d{4})-(\d{1,2})-(\d{1,2})(?:[ T](\d{1,2}):(\d{2})(?::\d{2})?)?/);
+  let m=str.match(/(\d{4})-(\d{1,2})-(\d{1,2})(?:[ T](\d{1,2}):(\d{2})(?::\d{2})?)?/);
+  if(!m){
+    // 没写年份的「月-日」：整格只有日期时按当年补齐，避免日期掉进备注
+    const m2=str.match(/^(\d{1,2})-(\d{1,2})(?:[ T](\d{1,2}):(\d{2})(?::\d{2})?)?$/);
+    if(!m2)return '';
+    m=[m2[0],String(new Date().getFullYear()),m2[1],m2[2],m2[3],m2[4]];
+  }
   if(!m)return '';
   const y=+m[1],mo=+m[2],d=+m[3];
   if(y<2000||y>2100||mo<1||mo>12||d<1||d>new Date(y,mo,0).getDate())return '';
@@ -1138,50 +1144,94 @@ function parseMappedCells(rawCells,map){
   if(rest.length)o.note=(o.note?o.note+' ':'')+rest.join(' ');
   return o;
 }
+function normChannelCell(raw){
+  const c=String(raw==null?'':raw).trim();
+  if(!c)return {channel:'',raw:''};
+  const std=['抖音线上下单','抖音后台咨询','小红书后台咨询','抖音来客','其他'];
+  if(std.indexOf(c)>=0)return {channel:c,raw:''};
+  let v='';
+  if(/抖音/.test(c))v=/来客/.test(c)?'抖音来客':(/下单/.test(c)?'抖音线上下单':'抖音后台咨询');
+  else if(/小红书/.test(c))v='小红书后台咨询';
+  else if(/^(其他|其它)$/.test(c))v='其他';
+  if(!v)return {channel:c,raw:''}; // 认不出的渠道保持原样，不丢信息
+  return {channel:v,raw:c};
+}
+function leadDedupeKey(r){
+  const p=String(r.phone||'').replace(/\D/g,'');
+  const d=String(r.passTime||'').slice(0,10);
+  const n=String(r.name||'').trim();
+  if(p)return 'P|'+p+'|'+n+'|'+d+'|'+(r.arriveDate||'');
+  return 'N|'+n+'|'+d+'|'+(r.wangzi||'')+'|'+(r.channel||'')+'|'+(r.arriveDate||'');
+}
 function doImport(){
   const txt=document.getElementById('impText').value;if(!txt.trim()){toast('请先粘贴内容');return;}
   const lines=txt.split(/\r?\n/).map(l=>l.trim()).filter(l=>l);
   const ny=(state.leadYuan==='all'?(state.eyuan||'海州'):state.leadYuan);
-  let added=0,skipped=0,header=null,headerUsed=false;
+  let added=0,dup=0,noInfo=0,header=null,headerUsed=false,arrivedCount=0,lastMonth='',yuanMixed=false;
+  const seen=new Set((leadsData||[]).map(leadDedupeKey));
   lines.forEach(line=>{
     if(!headerUsed){
       const hm=parseHeaderMap(line);
       if(hm){header=hm;headerUsed=true;return;} // 真正的表头行：至少命中2个表头词，且不含手机号/日期
     }
-    let rawCells=line.indexOf('\t')>=0?line.split('\t').map(c=>c.trim()):null;
+    const tabCells=line.indexOf('\t')>=0?line.split('\t').map(c=>c.trim()):null;
+    const nonEmpty=tabCells?tabCells.filter(Boolean):null;
+    // 整行只有一个有效单元格：标题/说明行，不可能是客资，直接跳过
+    if(nonEmpty&&nonEmpty.length<2)return;
     let o;
-    if(rawCells&&rawCells.filter(Boolean).length){
+    if(nonEmpty&&nonEmpty.length){
       if(header){
         // 表头与数据同为 Tab 列时按列名精确对应；列数对不上则退回内容识别
-        if(rawCells.length>=2&&rawCells.length>=header.map.length*0.6)o=parseMappedCells(rawCells,header.map);
+        if(tabCells.length>=2&&tabCells.length>=header.map.length*0.6)o=parseMappedCells(tabCells,header.map);
       }
-      if(!o){o=parseRowCells(rawCells.filter(Boolean));}
+      if(!o){o=parseRowCells(nonEmpty);}
     }else{
       if(header&&header.sepTab){
-        const parts=line.split(/\s{2,}/).map(c=>c.trim());
+        const parts=line.split(/\s{2,}/).map(c=>c.trim()).filter(Boolean);
         if(parts.length>=2)o=parseMappedCells(parts,header.map);
       }
       if(!o){
         const cells=line.split(/[\s,，]+/).map(c=>c.trim()).filter(Boolean);
-        if(!cells.length)return;
-        // 整行只有一个词且不含任何客资特征，视为标题/说明行
-        if(cells.length===1&&!/\d|新客|老客|院区|抖音|小红书|微信|\d{1,2}:\d{2}/.test(line))return;
+        if(cells.length<2)return; // 标题/说明行
         o=parseRowCells(cells);
       }
     }
-    if(!o.name){skipped++;return;}
+    if(!o.name){noInfo++;return;}
+    // 只有姓名、没有任何客资特征（手机号/日期/类型/渠道/归属地/网咨）的行按说明行处理
+    if(!(o.phone||o.pass||o.arr||o.type||o.channel||o.area||o.wangzi)){noInfo++;return;}
     const pass=o.pass||(todayStr()+'T'+new Date().toTimeString().slice(0,5));
     const arrD=o.arr||'';
     const ysrc=(o.yuanCol||'')+' '+(o.area||'');
     let ry=ny;if(/东海/.test(ysrc))ry='东海';else if(/海州|海洲/.test(ysrc))ry='海州';
+    const ch=normChannelCell(o.channel);
+    let note=o.note||'';
+    if(ch.raw)note=(note?note+' ':'')+'渠道原写：'+ch.raw;
     let lid;try{lid=crypto.randomUUID();}catch(e){lid='imp_'+Date.now()+'_'+Math.random().toString(36).slice(2,8);}
-    leadsData.push({id:lid,uts:Date.now(),yuan:ry,type:o.type||'新客',channel:o.channel||'其他',name:o.name,phone:o.phone||'',area:o.area||'',wangzi:o.wangzi||'',passTime:pass,valid:1,arrived:arrD?1:0,arriveDate:arrD?arrD.slice(0,10):'',note:o.note||''});
-    added++;
+    const rec={id:lid,uts:Date.now(),yuan:ry,type:o.type||'新客',channel:ch.channel||'其他',name:o.name,phone:o.phone||'',area:o.area||'',wangzi:o.wangzi||'',passTime:pass,valid:1,arrived:arrD?1:0,arriveDate:arrD?arrD.slice(0,10):'',note:note};
+    const dk=leadDedupeKey(rec);
+    if(seen.has(dk)){dup++;return;} // 重复行：本次粘贴内或云端已有的相同线索
+    seen.add(dk);
+    leadsData.push(rec);added++;
+    if(rec.arrived)arrivedCount++;
+    const pm=monthOf(rec.passTime);if(pm&&pm>lastMonth)lastMonth=pm;
+    if(state.leadYuan!=='all'&&rec.yuan!==state.leadYuan)yuanMixed=true;
   });
-  if(!added&&!skipped){toast('没有可导入的数据：请确认粘贴的是数据行（表头行会自动跳过）');return;}
-  saveLeads();
-  toast('成功导入 '+added+' 条'+(skipped?'，跳过 '+skipped+' 条':''));
-  state.leadTab='dash';renderLeads();
+  if(!added&&!dup&&!noInfo){toast('没有可导入的数据：请确认粘贴的是数据行（表头行会自动跳过）');return;}
+  if(added)saveLeads();
+  let msg='成功导入 '+added+' 条';
+  if(arrivedCount)msg+='（其中 '+arrivedCount+' 条已到院）';
+  if(dup)msg+='，重复跳过 '+dup+' 条';
+  if(noInfo)msg+='，缺少客资信息跳过 '+noInfo+' 条';
+  // 让刚导入的记录一定看得见：切到「全部」、对齐月份、放宽院区与网咨筛选
+  if(added){
+    state.leadTab='all';
+    if(lastMonth)state.leadMonth=lastMonth;
+    if(yuanMixed)state.leadYuan='all';
+    state.leadWangzi='all';
+  }else{
+    state.leadTab='dash';
+  }
+  toast(msg);renderLeads();
 }
 function toggleLeadForm(){
   const box=document.getElementById('leadFormBox');
